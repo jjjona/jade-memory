@@ -41,7 +41,10 @@
   <div class="container">
     <h1>jade-journal</h1>
     <input type="search" class="search-box" id="searchBox" placeholder="Semantic search..." />
-    <form method="POST" action="/api/logout" style="margin:0"><button type="submit" class="btn btn-ghost">Logout</button></form>
+    <div style="display:flex;gap:8px;align-items:center">
+      <a href="/admin" class="btn btn-ghost">API Keys</a>
+      <form method="POST" action="/api/logout" style="margin:0"><button type="submit" class="btn btn-ghost">Logout</button></form>
+    </div>
   </div>
 </header>
 <div class="container">
