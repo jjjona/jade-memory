@@ -22,7 +22,7 @@ class EmbedResponse(BaseModel):
 @app.on_event("startup")
 async def load_model():
     global model
-    model = SentenceTransformer(MODEL_NAME, cache_folder=CACHE_DIR)
+    model = SentenceTransformer(MODEL_NAME, cache_folder=CACHE_DIR, trust_remote_code=True)
 
 
 @app.get("/health")

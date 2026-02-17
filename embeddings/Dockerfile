@@ -9,7 +9,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Pre-download model during build
 ARG MODEL_NAME=Alibaba-NLP/gte-multilingual-base
 ENV MODEL_CACHE=/model_cache
-RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('${MODEL_NAME}', cache_folder='${MODEL_CACHE}')"
+RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('${MODEL_NAME}', cache_folder='${MODEL_CACHE}', trust_remote_code=True)"
 
 COPY main.py .
 
