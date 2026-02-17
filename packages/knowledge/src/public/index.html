@@ -32,7 +32,8 @@
   .pill:hover:not(.active) { background: var(--bg-hover); }
   .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 12px; cursor: pointer; transition: border-color 0.15s; }
   .card:hover { border-color: var(--accent); }
-  .card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 0.8rem; color: var(--text-muted); }
+  .card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 0.8rem; color: var(--text-muted); flex-wrap: wrap; }
+  .card-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
   .badge { padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; color: #ddd; }
   .badge-fact { background: #4a6a7a; } .badge-preference { background: #6a5a7a; }
   .badge-decision { background: #7a6a4a; } .badge-procedure { background: #4a7a5a; }
@@ -141,7 +142,9 @@
       return;
     }
     $entries.innerHTML = entries.map(e => {
-      const tags = (e.tags || []).map(t => `<span class="tag">#${esc(t)}</span>`).join(' ');
+      const tags = (e.tags || []).length > 0
+        ? `<div class="card-tags">${e.tags.map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</div>`
+        : '';
       const dist = e.distance !== undefined ? `<span>d=${e.distance.toFixed(3)}</span>` : '';
       const date = new Date(e.created).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' });
       return `<div class="card" data-id="${e.id}">
@@ -150,8 +153,8 @@
           <span>#${e.id}</span>
           <span>${date}</span>
           ${dist}
-          ${tags}
         </div>
+        ${tags}
         <div class="content-preview">${esc(e.content)}</div>
       </div>`;
     }).join('');
