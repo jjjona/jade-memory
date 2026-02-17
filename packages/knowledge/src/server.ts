@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod/v4";
 import { KnowledgeStorage } from "./storage";
+import { createRoutes } from "./routes";
 import { getEmbedding, validateAuth, unauthorizedResponse } from "@jade-memory/shared";
 import type { KnowledgeType } from "@jade-memory/shared";
 
@@ -65,6 +66,8 @@ export function createMcpServer(storage: KnowledgeStorage): McpServer {
 }
 
 export function startServer(storage: KnowledgeStorage, port: number, apiKey: string): ReturnType<typeof Bun.serve> {
+  const handleRoute = createRoutes(storage, storage.getDb(), apiKey);
+
   return Bun.serve({
     port,
     async fetch(req: Request): Promise<Response> {
@@ -84,6 +87,10 @@ export function startServer(storage: KnowledgeStorage, port: number, apiKey: str
         await mcp.connect(transport);
         return transport.handleRequest(req);
       }
+
+      // Web UI routes
+      const routeResponse = await handleRoute(req);
+      if (routeResponse) return routeResponse;
 
       return new Response("Not Found", { status: 404 });
     },

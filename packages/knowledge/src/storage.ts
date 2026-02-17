@@ -143,6 +143,10 @@ export class KnowledgeStorage {
     return tx();
   }
 
+  getDb(): Database {
+    return this.db;
+  }
+
   close(): void {
     this.db.close();
   }

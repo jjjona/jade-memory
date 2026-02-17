@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>jade-knowledge</title>
+<style>
+  :root {
+    --bg: #1a1a1a; --bg-card: #242424; --bg-hover: #2a2a2a; --bg-input: #1e1e1e;
+    --border: #333; --text: #c4b89a; --text-muted: #8a8070;
+    --accent: #7a8450; --accent-hover: #8a9460;
+    --danger: #a04040; --danger-hover: #b04848;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+  .container { max-width: 900px; margin: 0 auto; padding: 0 20px; }
+  header { background: var(--bg-card); border-bottom: 1px solid var(--border); padding: 16px 0; margin-bottom: 24px; }
+  header .container { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 1.2rem; color: var(--accent); white-space: nowrap; }
+  .search-box { flex: 1; max-width: 400px; padding: 8px 12px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 0.9rem; }
+  .search-box:focus { outline: none; border-color: var(--accent); }
+  .btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem; transition: background 0.15s; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-danger { background: var(--danger); color: #fff; font-size: 0.8rem; padding: 4px 10px; }
+  .btn-danger:hover { background: var(--danger-hover); }
+  .btn-ghost { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { background: var(--bg-hover); }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+  .pill { padding: 4px 12px; border-radius: 16px; font-size: 0.8rem; cursor: pointer; border: 1px solid var(--border); background: transparent; color: var(--text-muted); transition: all 0.15s; }
+  .pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .pill:hover:not(.active) { background: var(--bg-hover); }
+  .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 12px; cursor: pointer; transition: border-color 0.15s; }
+  .card:hover { border-color: var(--accent); }
+  .card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 0.8rem; color: var(--text-muted); }
+  .badge { padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; color: #ddd; }
+  .badge-fact { background: #4a6a7a; } .badge-preference { background: #6a5a7a; }
+  .badge-decision { background: #7a6a4a; } .badge-procedure { background: #4a7a5a; }
+  .badge-troubleshooting { background: #7a4a4a; } .badge-general { background: #5a5a5a; }
+  .tag { color: var(--accent); font-size: 0.75rem; }
+  .content-preview { white-space: pre-wrap; word-break: break-word; font-size: 0.9rem; max-height: 120px; overflow: hidden; }
+  .pagination { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 24px 0; font-size: 0.85rem; color: var(--text-muted); }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 100; }
+  .modal { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 24px; max-width: 700px; width: 90%; max-height: 80vh; overflow-y: auto; }
+  .modal h2 { margin-bottom: 16px; font-size: 1.1rem; color: var(--accent); }
+  .modal .content { white-space: pre-wrap; word-break: break-word; }
+  .modal .meta { color: var(--text-muted); font-size: 0.8rem; margin-bottom: 12px; }
+  .modal .actions { margin-top: 16px; display: flex; gap: 8px; justify-content: flex-end; }
+  .stats { color: var(--text-muted); font-size: 0.85rem; margin-bottom: 16px; }
+  .empty { text-align: center; color: var(--text-muted); padding: 40px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="container">
+    <h1>jade-knowledge</h1>
+    <input type="search" class="search-box" id="searchBox" placeholder="Semantic search..." />
+    <form method="POST" action="/api/logout" style="margin:0"><button type="submit" class="btn btn-ghost">Logout</button></form>
+  </div>
+</header>
+<div class="container">
+  <div class="filters" id="filters"></div>
+  <div class="stats" id="stats"></div>
+  <div id="entries"></div>
+  <div class="pagination" id="pagination"></div>
+</div>
+<div id="modal"></div>
+<script>
+(function() {
+  const TYPES = ['all','fact','preference','decision','procedure','troubleshooting','general'];
+  let currentType = 'all';
+  let currentOffset = 0;
+  let searchMode = false;
+  let searchQuery = '';
+  const LIMIT = 20;
+
+  const $filters = document.getElementById('filters');
+  const $entries = document.getElementById('entries');
+  const $pagination = document.getElementById('pagination');
+  const $stats = document.getElementById('stats');
+  const $modal = document.getElementById('modal');
+  const $search = document.getElementById('searchBox');
+
+  // Render filter pills
+  function renderFilters() {
+    $filters.innerHTML = TYPES.map(t =>
+      `<button class="pill${currentType === t ? ' active' : ''}" data-type="${t}">${t}</button>`
+    ).join('');
+  }
+
+  $filters.addEventListener('click', e => {
+    const pill = e.target.closest('.pill');
+    if (!pill) return;
+    currentType = pill.dataset.type;
+    currentOffset = 0;
+    searchMode = false;
+    $search.value = '';
+    renderFilters();
+    loadEntries();
+  });
+
+  // Search
+  let searchTimer;
+  $search.addEventListener('input', e => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      searchQuery = e.target.value.trim();
+      if (searchQuery.length > 0) {
+        searchMode = true;
+        currentOffset = 0;
+        loadEntries();
+      } else {
+        searchMode = false;
+        loadEntries();
+      }
+    }, 400);
+  });
+
+  async function loadEntries() {
+    let url;
+    if (searchMode) {
+      url = `/api/search?q=${encodeURIComponent(searchQuery)}&limit=${LIMIT}`;
+      if (currentType !== 'all') url += `&type=${currentType}`;
+    } else {
+      url = `/api/entries?limit=${LIMIT}&offset=${currentOffset}`;
+      if (currentType !== 'all') url += `&type=${currentType}`;
+    }
+
+    const res = await fetch(url);
+    if (res.status === 401) { location.href = '/login'; return; }
+    const data = await res.json();
+
+    renderEntries(data.entries, searchMode);
+    renderPagination(data.total);
+    if (!searchMode) loadStats();
+  }
+
+  function renderEntries(entries, isSearch) {
+    if (entries.length === 0) {
+      $entries.innerHTML = '<div class="empty">No entries found</div>';
+      return;
+    }
+    $entries.innerHTML = entries.map(e => {
+      const tags = (e.tags || []).map(t => `<span class="tag">#${esc(t)}</span>`).join(' ');
+      const dist = e.distance !== undefined ? `<span>d=${e.distance.toFixed(3)}</span>` : '';
+      const date = new Date(e.created).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' });
+      return `<div class="card" data-id="${e.id}">
+        <div class="card-header">
+          <span class="badge badge-${e.type}">${e.type}</span>
+          <span>#${e.id}</span>
+          <span>${date}</span>
+          ${dist}
+          ${tags}
+        </div>
+        <div class="content-preview">${esc(e.content)}</div>
+      </div>`;
+    }).join('');
+  }
+
+  function renderPagination(total) {
+    if (searchMode || total <= LIMIT) { $pagination.innerHTML = ''; return; }
+    const page = Math.floor(currentOffset / LIMIT) + 1;
+    const pages = Math.ceil(total / LIMIT);
+    $pagination.innerHTML = `
+      <button class="btn btn-ghost" ${currentOffset === 0 ? 'disabled' : ''} id="prevPage">&laquo; Prev</button>
+      <span>Page ${page} of ${pages}</span>
+      <button class="btn btn-ghost" ${currentOffset + LIMIT >= total ? 'disabled' : ''} id="nextPage">Next &raquo;</button>
+    `;
+    document.getElementById('prevPage')?.addEventListener('click', () => { currentOffset -= LIMIT; loadEntries(); });
+    document.getElementById('nextPage')?.addEventListener('click', () => { currentOffset += LIMIT; loadEntries(); });
+  }
+
+  async function loadStats() {
+    const res = await fetch('/api/stats');
+    if (!res.ok) return;
+    const data = await res.json();
+    $stats.textContent = `Total: ${data.total} entries`;
+  }
+
+  // Detail modal
+  $entries.addEventListener('click', async e => {
+    const card = e.target.closest('.card');
+    if (!card) return;
+    const id = card.dataset.id;
+    const res = await fetch(`/api/entries/${id}`);
+    if (!res.ok) return;
+    const entry = await res.json();
+    showModal(entry);
+  });
+
+  function showModal(entry) {
+    const tags = (entry.tags || []).map(t => `<span class="tag">#${esc(t)}</span>`).join(' ');
+    const date = new Date(entry.created).toLocaleString();
+    $modal.innerHTML = `<div class="modal-overlay">
+      <div class="modal">
+        <h2>Entry #${entry.id}</h2>
+        <div class="meta">
+          <span class="badge badge-${entry.type}">${entry.type}</span> &middot; ${date} ${tags}
+        </div>
+        <div class="content">${esc(entry.content)}</div>
+        <div class="actions">
+          <button class="btn btn-danger" id="deleteEntry">Delete</button>
+          <button class="btn btn-ghost" id="closeModal">Close</button>
+        </div>
+      </div>
+    </div>`;
+    document.getElementById('closeModal').addEventListener('click', () => { $modal.innerHTML = ''; });
+    document.getElementById('deleteEntry').addEventListener('click', async () => {
+      if (!confirm('Delete this entry?')) return;
+      await fetch(`/api/entries/${entry.id}`, { method: 'DELETE' });
+      $modal.innerHTML = '';
+      loadEntries();
+    });
+    $modal.querySelector('.modal-overlay').addEventListener('click', e => {
+      if (e.target === e.currentTarget) $modal.innerHTML = '';
+    });
+  }
+
+  function esc(s) {
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  // Init
+  renderFilters();
+  loadEntries();
+})();
+</script>
+</body>
+</html>
