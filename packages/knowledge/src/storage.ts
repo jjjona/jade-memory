@@ -96,6 +96,44 @@ export class KnowledgeStorage {
       .slice(0, limit);
   }
 
+  list(limit: number = 20, offset: number = 0, type?: KnowledgeType): KnowledgeEntry[] {
+    let query = "SELECT id, content, type, tags, created FROM knowledge";
+    const params: any[] = [];
+    if (type) {
+      query += " WHERE type = ?";
+      params.push(type);
+    }
+    query += " ORDER BY id DESC LIMIT ? OFFSET ?";
+    params.push(limit, offset);
+    const rows = this.db.query(query).all(...params) as any[];
+    return rows.map((r: any) => ({
+      id: r.id as number,
+      content: r.content as string,
+      type: r.type as KnowledgeType,
+      tags: JSON.parse(r.tags) as string[],
+      created: r.created as string,
+    }));
+  }
+
+  count(type?: KnowledgeType): number {
+    if (type) {
+      return (this.db.query("SELECT COUNT(*) as count FROM knowledge WHERE type = ?").get(type) as any).count;
+    }
+    return (this.db.query("SELECT COUNT(*) as count FROM knowledge").get() as any).count;
+  }
+
+  get(id: number): KnowledgeEntry | null {
+    const row = this.db.query("SELECT id, content, type, tags, created FROM knowledge WHERE id = ?").get(id) as any;
+    if (!row) return null;
+    return {
+      id: row.id as number,
+      content: row.content as string,
+      type: row.type as KnowledgeType,
+      tags: JSON.parse(row.tags) as string[],
+      created: row.created as string,
+    };
+  }
+
   forget(id: number): boolean {
     const tx = this.db.transaction(() => {
       const result = this.db.run("DELETE FROM knowledge WHERE id = ?", [id]);

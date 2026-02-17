@@ -81,6 +81,70 @@ describe("KnowledgeStorage", () => {
     expect(results[0].created).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
 
+  test("list returns entries in reverse order", () => {
+    storage.store("first", "fact", [], randomEmbedding());
+    storage.store("second", "decision", [], randomEmbedding());
+    storage.store("third", "general", [], randomEmbedding());
+
+    const results = storage.list(10, 0);
+    expect(results.length).toBe(3);
+    expect(results[0].content).toBe("third");
+    expect(results[2].content).toBe("first");
+  });
+
+  test("list paginates with limit and offset", () => {
+    for (let i = 0; i < 5; i++) {
+      storage.store(`entry ${i}`, "general", [], randomEmbedding());
+    }
+
+    const page1 = storage.list(2, 0);
+    expect(page1.length).toBe(2);
+    expect(page1[0].content).toBe("entry 4");
+
+    const page2 = storage.list(2, 2);
+    expect(page2.length).toBe(2);
+    expect(page2[0].content).toBe("entry 2");
+  });
+
+  test("list filters by type", () => {
+    storage.store("a fact", "fact", [], randomEmbedding());
+    storage.store("a decision", "decision", [], randomEmbedding());
+    storage.store("another fact", "fact", [], randomEmbedding());
+
+    const results = storage.list(10, 0, "fact");
+    expect(results.length).toBe(2);
+    expect(results.every(r => r.type === "fact")).toBe(true);
+  });
+
+  test("count returns total entries", () => {
+    expect(storage.count()).toBe(0);
+    storage.store("one", "fact", [], randomEmbedding());
+    storage.store("two", "decision", [], randomEmbedding());
+    expect(storage.count()).toBe(2);
+  });
+
+  test("count filters by type", () => {
+    storage.store("a fact", "fact", [], randomEmbedding());
+    storage.store("a decision", "decision", [], randomEmbedding());
+    storage.store("another fact", "fact", [], randomEmbedding());
+    expect(storage.count("fact")).toBe(2);
+    expect(storage.count("decision")).toBe(1);
+  });
+
+  test("get returns single entry by id", () => {
+    const id = storage.store("target", "procedure", ["tag1"], randomEmbedding());
+    const entry = storage.get(id);
+    expect(entry).not.toBeNull();
+    expect(entry!.id).toBe(id);
+    expect(entry!.content).toBe("target");
+    expect(entry!.type).toBe("procedure");
+    expect(entry!.tags).toEqual(["tag1"]);
+  });
+
+  test("get returns null for nonexistent id", () => {
+    expect(storage.get(9999)).toBeNull();
+  });
+
   test("forget removes entry", () => {
     const emb = randomEmbedding();
     const id = storage.store("to delete", "fact", [], similarEmbedding(emb));
