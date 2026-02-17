@@ -59,8 +59,6 @@ export function createMcpServer(storage: JournalStorage): McpServer {
 }
 
 export function startServer(storage: JournalStorage, port: number, apiKey: string): ReturnType<typeof Bun.serve> {
-  const mcp = createMcpServer(storage);
-
   return Bun.serve({
     port,
     async fetch(req: Request): Promise<Response> {
@@ -75,9 +73,11 @@ export function startServer(storage: JournalStorage, port: number, apiKey: strin
           return unauthorizedResponse();
         }
 
+        const mcp = createMcpServer(storage);
         const transport = new WebStandardStreamableHTTPServerTransport();
         await mcp.connect(transport);
         const response = await transport.handleRequest(req);
+        await mcp.close();
         return response;
       }
 
