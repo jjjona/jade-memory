@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from pydantic import BaseModel
 from sentence_transformers import SentenceTransformer
@@ -7,7 +8,6 @@ import os
 MODEL_NAME = os.environ.get("MODEL_NAME", "Alibaba-NLP/gte-multilingual-base")
 CACHE_DIR = os.environ.get("MODEL_CACHE", "/model_cache")
 
-app = FastAPI()
 model: SentenceTransformer | None = None
 
 
@@ -19,10 +19,14 @@ class EmbedResponse(BaseModel):
     embeddings: list[list[float]]
 
 
-@app.on_event("startup")
-async def load_model():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     global model
     model = SentenceTransformer(MODEL_NAME, cache_folder=CACHE_DIR, trust_remote_code=True)
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
 
 
 @app.get("/health")

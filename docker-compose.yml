@@ -30,6 +30,11 @@ services:
     depends_on:
       jade-embeddings:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://localhost:3100/health').then(r=>{if(!r.ok)process.exit(1)})"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
 
   jade-journal:
     build:
@@ -50,6 +55,11 @@ services:
     depends_on:
       jade-embeddings:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://localhost:3101/health').then(r=>{if(!r.ok)process.exit(1)})"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
 
 volumes:
   knowledge-data:

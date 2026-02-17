@@ -5,5 +5,8 @@
     "packages/shared",
     "packages/knowledge",
     "packages/journal"
-  ]
+  ],
+  "scripts": {
+    "test": "bun test"
+  }
 }

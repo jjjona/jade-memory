@@ -101,13 +101,11 @@ docker compose ps
 # Test embedding sidecar (internal, from host)
 docker compose exec jade-embeddings curl -s http://localhost:3102/health
 
-# Test knowledge MCP
-curl -H "Authorization: Bearer $(grep KNOWLEDGE_API_KEY .env | cut -d= -f2)" \
-  http://localhost:3100/health
+# Test knowledge MCP (no auth required for /health)
+curl http://localhost:3100/health
 
-# Test journal MCP
-curl -H "Authorization: Bearer $(grep JOURNAL_API_KEY .env | cut -d= -f2)" \
-  http://localhost:3101/health
+# Test journal MCP (no auth required for /health)
+curl http://localhost:3101/health
 ```
 
 ### 4. (Optional) Reverse proxy
