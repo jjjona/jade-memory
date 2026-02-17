@@ -1,0 +1,13 @@
+{
+  "name": "@jade-memory/shared",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "dependencies": {
+    "sqlite-vec": "^0.1.7-alpha.2"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "@jade-memory/knowledge",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "dependencies": {
+    "@jade-memory/shared": "workspace:*",
+    "@modelcontextprotocol/sdk": "latest"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  }
+}

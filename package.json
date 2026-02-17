@@ -1,0 +1,9 @@
+{
+  "name": "jade-memory",
+  "private": true,
+  "workspaces": [
+    "packages/shared",
+    "packages/knowledge",
+    "packages/journal"
+  ]
+}
