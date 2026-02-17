@@ -86,4 +86,36 @@ describe("JournalStorage", () => {
     const results = storage.recent(10);
     expect(results).toEqual([]);
   });
+
+  test("recent supports offset for pagination", () => {
+    for (let i = 0; i < 5; i++) {
+      storage.write(`entry ${i}`, randomEmbedding());
+    }
+    const page1 = storage.recent(2, 0);
+    expect(page1.length).toBe(2);
+    expect(page1[0].content).toBe("entry 4");
+
+    const page2 = storage.recent(2, 2);
+    expect(page2.length).toBe(2);
+    expect(page2[0].content).toBe("entry 2");
+  });
+
+  test("count returns total entries", () => {
+    expect(storage.count()).toBe(0);
+    storage.write("one", randomEmbedding());
+    storage.write("two", randomEmbedding());
+    expect(storage.count()).toBe(2);
+  });
+
+  test("get returns single entry by id", () => {
+    const id = storage.write("target entry", randomEmbedding());
+    const entry = storage.get(id);
+    expect(entry).not.toBeNull();
+    expect(entry!.id).toBe(id);
+    expect(entry!.content).toBe("target entry");
+  });
+
+  test("get returns null for nonexistent id", () => {
+    expect(storage.get(9999)).toBeNull();
+  });
 });

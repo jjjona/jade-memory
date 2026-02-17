@@ -82,10 +82,20 @@ export class JournalStorage {
       .sort((a, b) => a.distance - b.distance);
   }
 
-  recent(limit: number = 10): JournalEntry[] {
+  recent(limit: number = 10, offset: number = 0): JournalEntry[] {
     return this.db.query(
-      "SELECT id, content, created FROM entries ORDER BY id DESC LIMIT ?"
-    ).all(limit) as JournalEntry[];
+      "SELECT id, content, created FROM entries ORDER BY id DESC LIMIT ? OFFSET ?"
+    ).all(limit, offset) as JournalEntry[];
+  }
+
+  count(): number {
+    return (this.db.query("SELECT COUNT(*) as count FROM entries").get() as any).count;
+  }
+
+  get(id: number): JournalEntry | null {
+    return this.db.query(
+      "SELECT id, content, created FROM entries WHERE id = ?"
+    ).get(id) as JournalEntry | null;
   }
 
   close(): void {
