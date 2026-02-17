@@ -2,13 +2,13 @@ FROM oven/bun:1 AS base
 WORKDIR /app
 
 # Copy workspace root
-COPY package.json bun.lock ./
+COPY package.json ./
 COPY packages/shared/package.json packages/shared/
 COPY packages/journal/package.json packages/journal/
 # Knowledge needed for workspace resolution but not used
 COPY packages/knowledge/package.json packages/knowledge/
 
-RUN bun install --frozen-lockfile --production
+RUN bun install --production
 
 # Copy source
 COPY packages/shared/src packages/shared/src
