@@ -76,9 +76,7 @@ export function startServer(storage: JournalStorage, port: number, apiKey: strin
         const mcp = createMcpServer(storage);
         const transport = new WebStandardStreamableHTTPServerTransport();
         await mcp.connect(transport);
-        const response = await transport.handleRequest(req);
-        await mcp.close();
-        return response;
+        return transport.handleRequest(req);
       }
 
       return new Response("Not Found", { status: 404 });
