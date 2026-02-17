@@ -14,6 +14,12 @@ import {
   checkSession,
   loginPage,
   setupPage,
+  initApiKeysTable,
+  createApiKey,
+  listApiKeys,
+  deleteApiKey,
+  validateApiKeyFromDb,
+  adminPage,
 } from "../src/web-auth";
 
 const SECRET = "test-secret-key-for-hmac";
@@ -179,6 +185,103 @@ describe("web-auth", () => {
       const html = await res.text();
       expect(html).not.toContain("<script>alert(1)</script>");
       expect(html).toContain("&lt;script&gt;");
+    });
+  });
+
+  describe("API key management", () => {
+    beforeEach(() => {
+      initApiKeysTable(db);
+    });
+
+    test("initApiKeysTable creates table without error", () => {
+      initApiKeysTable(db);
+      // Should not throw on double init
+      initApiKeysTable(db);
+    });
+
+    test("listApiKeys returns empty array initially", () => {
+      const keys = listApiKeys(db);
+      expect(keys).toEqual([]);
+    });
+
+    test("createApiKey returns key with sk- prefix", () => {
+      const result = createApiKey(db, "test-key");
+      expect(result.key).toMatch(/^sk-/);
+      expect(result.name).toBe("test-key");
+      expect(result.id).toBeGreaterThan(0);
+    });
+
+    test("createApiKey stores hash, not cleartext", () => {
+      const result = createApiKey(db, "test-key");
+      const row = db.query("SELECT key_hash FROM api_keys WHERE id = ?").get(result.id) as any;
+      expect(row.key_hash).not.toBe(result.key);
+      expect(row.key_hash).not.toContain("sk-");
+    });
+
+    test("createApiKey stores correct prefix", () => {
+      const result = createApiKey(db, "test-key");
+      expect(result.key.startsWith(result.prefix)).toBe(true);
+      const keys = listApiKeys(db);
+      expect(keys[0].prefix).toBe(result.prefix);
+    });
+
+    test("listApiKeys returns all created keys", () => {
+      createApiKey(db, "key-one");
+      createApiKey(db, "key-two");
+      const keys = listApiKeys(db);
+      expect(keys.length).toBe(2);
+      expect(keys[0].name).toBe("key-one");
+      expect(keys[1].name).toBe("key-two");
+    });
+
+    test("listApiKeys does not expose key_hash", () => {
+      createApiKey(db, "test-key");
+      const keys = listApiKeys(db);
+      expect((keys[0] as any).key_hash).toBeUndefined();
+    });
+
+    test("deleteApiKey removes key", () => {
+      const result = createApiKey(db, "to-delete");
+      expect(deleteApiKey(db, result.id)).toBe(true);
+      expect(listApiKeys(db)).toEqual([]);
+    });
+
+    test("deleteApiKey returns false for nonexistent key", () => {
+      expect(deleteApiKey(db, 9999)).toBe(false);
+    });
+
+    test("validateApiKeyFromDb returns true for valid key", () => {
+      const result = createApiKey(db, "valid-key");
+      expect(validateApiKeyFromDb(db, result.key)).toBe(true);
+    });
+
+    test("validateApiKeyFromDb returns false for invalid key", () => {
+      expect(validateApiKeyFromDb(db, "sk-nonexistent")).toBe(false);
+    });
+
+    test("validateApiKeyFromDb updates last_used", () => {
+      const result = createApiKey(db, "tracked-key");
+      const before = listApiKeys(db);
+      expect(before[0].last_used).toBeNull();
+      validateApiKeyFromDb(db, result.key);
+      const after = listApiKeys(db);
+      expect(after[0].last_used).not.toBeNull();
+    });
+  });
+
+  describe("admin page", () => {
+    test("adminPage returns HTML with service name", async () => {
+      const res = adminPage("jade-knowledge");
+      expect(res.headers.get("Content-Type")).toBe("text/html");
+      const html = await res.text();
+      expect(html).toContain("jade-knowledge");
+      expect(html).toContain("/api/keys");
+    });
+
+    test("adminPage escapes HTML in service name", async () => {
+      const res = adminPage("<script>xss</script>");
+      const html = await res.text();
+      expect(html).not.toContain("<script>xss</script>");
     });
   });
 });

@@ -1,7 +1,7 @@
 import { describe, test, expect, beforeAll, afterAll, mock } from "bun:test";
 import { KnowledgeStorage } from "../src/storage";
 import { EMBEDDING_DIMS } from "@jade-memory/shared";
-import { signCookie, makeSessionPayload } from "@jade-memory/shared";
+import { signCookie, makeSessionPayload, createApiKey } from "@jade-memory/shared";
 
 const TEST_API_KEY = "test-knowledge-routes-key";
 const TEST_PORT = 19200;
@@ -210,5 +210,106 @@ describe("Knowledge Routes", () => {
     });
     expect(res.status).toBe(302);
     expect(res.headers.get("Set-Cookie")).toContain("Max-Age=0");
+  });
+
+  test("GET /admin without session redirects to /login", async () => {
+    const res = await originalFetch(`http://localhost:${TEST_PORT}/admin`, { redirect: "manual" });
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("/login");
+  });
+
+  test("GET /admin with session returns admin page", async () => {
+    const cookie = await sessionCookie();
+    const res = await originalFetch(`http://localhost:${TEST_PORT}/admin`, {
+      headers: { Cookie: `session=${cookie}` },
+    });
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain("API Keys");
+    expect(html).toContain("/api/keys");
+  });
+
+  test("GET /api/keys returns empty list initially", async () => {
+    const cookie = await sessionCookie();
+    const res = await originalFetch(`http://localhost:${TEST_PORT}/api/keys`, {
+      headers: { Cookie: `session=${cookie}` },
+    });
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(Array.isArray(data)).toBe(true);
+  });
+
+  test("POST /api/keys creates key and returns it", async () => {
+    const cookie = await sessionCookie();
+    const res = await originalFetch(`http://localhost:${TEST_PORT}/api/keys`, {
+      method: "POST",
+      headers: { Cookie: `session=${cookie}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "test-agent" }),
+    });
+    expect(res.status).toBe(201);
+    const data = await res.json();
+    expect(data.key).toMatch(/^sk-/);
+    expect(data.name).toBe("test-agent");
+    expect(data.id).toBeGreaterThan(0);
+  });
+
+  test("POST /api/keys requires name", async () => {
+    const cookie = await sessionCookie();
+    const res = await originalFetch(`http://localhost:${TEST_PORT}/api/keys`, {
+      method: "POST",
+      headers: { Cookie: `session=${cookie}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "" }),
+    });
+    expect(res.status).toBe(400);
+  });
+
+  test("DELETE /api/keys/:id revokes key", async () => {
+    const cookie = await sessionCookie();
+    // Create a key first
+    const createRes = await originalFetch(`http://localhost:${TEST_PORT}/api/keys`, {
+      method: "POST",
+      headers: { Cookie: `session=${cookie}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "to-revoke" }),
+    });
+    const { id } = await createRes.json();
+    // Delete it
+    const res = await originalFetch(`http://localhost:${TEST_PORT}/api/keys/${id}`, {
+      method: "DELETE",
+      headers: { Cookie: `session=${cookie}` },
+    });
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.deleted).toBe(true);
+  });
+
+  test("GET /api/keys without session returns 401", async () => {
+    const res = await originalFetch(`http://localhost:${TEST_PORT}/api/keys`);
+    expect(res.status).toBe(401);
+  });
+
+  test("/mcp accepts DB-created API key", async () => {
+    const db = storage.getDb();
+    const { key } = createApiKey(db, "mcp-test-key");
+    const res = await originalFetch(`http://localhost:${TEST_PORT}/mcp`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${key}`,
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", method: "initialize", id: 1, params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "test", version: "1.0" } } }),
+    });
+    expect(res.status).not.toBe(401);
+  });
+
+  test("/mcp rejects invalid DB key", async () => {
+    const res = await originalFetch(`http://localhost:${TEST_PORT}/mcp`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer sk-invalidkey123",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", method: "initialize", id: 1 }),
+    });
+    expect(res.status).toBe(401);
   });
 });

@@ -13,10 +13,16 @@ import {
   checkSession,
   loginPage,
   setupPage,
+  initApiKeysTable,
+  createApiKey,
+  listApiKeys,
+  deleteApiKey,
+  adminPage,
 } from "@jade-memory/shared";
 
 export function createRoutes(storage: JournalStorage, db: Database, apiKey: string) {
   initUsersTable(db);
+  initApiKeysTable(db);
 
   return async function handleRoute(req: Request): Promise<Response | null> {
     const url = new URL(req.url);
@@ -28,6 +34,13 @@ export function createRoutes(storage: JournalStorage, db: Database, apiKey: stri
       const user = await checkSession(req, apiKey);
       if (!user) return Response.redirect("/login", 302);
       return serveIndexHtml();
+    }
+
+    // Admin page (session-protected)
+    if (path === "/admin" && method === "GET") {
+      const user = await checkSession(req, apiKey);
+      if (!user) return Response.redirect("/login", 302);
+      return adminPage("jade-journal");
     }
 
     // Login page — show setup if no users, login otherwise
@@ -128,6 +141,28 @@ export function createRoutes(storage: JournalStorage, db: Database, apiKey: stri
       // GET /api/stats
       if (path === "/api/stats" && method === "GET") {
         return Response.json({ total: storage.count() });
+      }
+
+      // GET /api/keys — list API keys
+      if (path === "/api/keys" && method === "GET") {
+        return Response.json(listApiKeys(db));
+      }
+
+      // POST /api/keys — create API key
+      if (path === "/api/keys" && method === "POST") {
+        const body = await req.json();
+        const name = (body.name || "").trim();
+        if (!name) return Response.json({ error: "Name is required" }, { status: 400 });
+        const result = createApiKey(db, name);
+        return Response.json(result, { status: 201 });
+      }
+
+      // DELETE /api/keys/:id — revoke API key
+      const keyMatch = path.match(/^\/api\/keys\/(\d+)$/);
+      if (keyMatch && method === "DELETE") {
+        const id = parseInt(keyMatch[1]);
+        const deleted = deleteApiKey(db, id);
+        return Response.json({ id, deleted });
       }
 
       return Response.json({ error: "Not found" }, { status: 404 });

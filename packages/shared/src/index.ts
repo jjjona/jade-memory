@@ -17,4 +17,10 @@ export {
   checkSession,
   loginPage,
   setupPage,
+  initApiKeysTable,
+  createApiKey,
+  listApiKeys,
+  deleteApiKey,
+  validateApiKeyFromDb,
+  adminPage,
 } from "./web-auth";

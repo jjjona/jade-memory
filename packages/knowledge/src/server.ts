@@ -1,9 +1,10 @@
+import { Database } from "bun:sqlite";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod/v4";
 import { KnowledgeStorage } from "./storage";
 import { createRoutes } from "./routes";
-import { getEmbedding, validateAuth, unauthorizedResponse } from "@jade-memory/shared";
+import { getEmbedding, validateAuth, unauthorizedResponse, initApiKeysTable, validateApiKeyFromDb } from "@jade-memory/shared";
 import type { KnowledgeType } from "@jade-memory/shared";
 
 const VALID_TYPES = ["fact", "preference", "decision", "procedure", "troubleshooting", "general"] as const;
@@ -66,7 +67,9 @@ export function createMcpServer(storage: KnowledgeStorage): McpServer {
 }
 
 export function startServer(storage: KnowledgeStorage, port: number, apiKey: string): ReturnType<typeof Bun.serve> {
-  const handleRoute = createRoutes(storage, storage.getDb(), apiKey);
+  const db = storage.getDb();
+  initApiKeysTable(db);
+  const handleRoute = createRoutes(storage, db, apiKey);
 
   return Bun.serve({
     port,
@@ -78,7 +81,7 @@ export function startServer(storage: KnowledgeStorage, port: number, apiKey: str
       }
 
       if (url.pathname === "/mcp") {
-        if (!validateAuth(req, apiKey)) {
+        if (!validateAuth(req, apiKey) && !validateMcpAuth(req, db)) {
           return unauthorizedResponse();
         }
 
@@ -95,4 +98,11 @@ export function startServer(storage: KnowledgeStorage, port: number, apiKey: str
       return new Response("Not Found", { status: 404 });
     },
   });
+}
+
+function validateMcpAuth(req: Request, db: Database): boolean {
+  const header = req.headers.get("Authorization");
+  if (!header) return false;
+  const token = header.replace(/^Bearer\s+/i, "");
+  return validateApiKeyFromDb(db, token);
 }

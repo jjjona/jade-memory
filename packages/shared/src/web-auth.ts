@@ -168,6 +168,138 @@ export function setupPage(service: string, error?: string): Response {
   return new Response(html, { headers: { "Content-Type": "text/html" } });
 }
 
+// --- API key management ---
+
+export function initApiKeysTable(db: Database): void {
+  db.run(`
+    CREATE TABLE IF NOT EXISTS api_keys (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      key_hash TEXT NOT NULL,
+      prefix TEXT NOT NULL,
+      created TEXT NOT NULL,
+      last_used TEXT
+    )
+  `);
+}
+
+function hashKey(key: string): string {
+  return new Bun.CryptoHasher("sha256").update(key).digest("hex");
+}
+
+export function createApiKey(db: Database, name: string): { id: number; name: string; key: string; prefix: string } {
+  const random = Array.from(crypto.getRandomValues(new Uint8Array(24)))
+    .map(b => b.toString(16).padStart(2, "0")).join("");
+  const key = `sk-${random}`;
+  const prefix = key.substring(0, 8);
+  const keyHash = hashKey(key);
+  const now = new Date().toISOString();
+  const result = db.run(
+    "INSERT INTO api_keys (name, key_hash, prefix, created) VALUES (?, ?, ?, ?)",
+    [name, keyHash, prefix, now]
+  );
+  return { id: Number(result.lastInsertRowid), name, key, prefix };
+}
+
+export function listApiKeys(db: Database): Array<{ id: number; name: string; prefix: string; created: string; last_used: string | null }> {
+  return db.query("SELECT id, name, prefix, created, last_used FROM api_keys ORDER BY id").all() as any;
+}
+
+export function deleteApiKey(db: Database, id: number): boolean {
+  const result = db.run("DELETE FROM api_keys WHERE id = ?", [id]);
+  return result.changes > 0;
+}
+
+export function validateApiKeyFromDb(db: Database, token: string): boolean {
+  const keyHash = hashKey(token);
+  const row = db.query("SELECT id FROM api_keys WHERE key_hash = ?").get(keyHash) as { id: number } | null;
+  if (!row) return false;
+  db.run("UPDATE api_keys SET last_used = ? WHERE id = ?", [new Date().toISOString(), row.id]);
+  return true;
+}
+
+// --- Admin page ---
+
+export function adminPage(service: string): Response {
+  const html = `<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>API Keys — ${escapeHtml(service)}</title>
+<style>${THEME_CSS}
+  .key-table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+  .key-table th, .key-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .key-table th { color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+  .key-prefix { font-family: monospace; color: var(--accent); }
+  .key-reveal { font-family: monospace; background: var(--bg-input); padding: 8px 12px; border-radius: 4px; border: 1px solid var(--accent); word-break: break-all; margin: 12px 0; }
+  .create-form { display: flex; gap: 8px; margin-bottom: 20px; }
+  .create-form input { flex: 1; padding: 8px 12px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; color: var(--text); }
+  .create-form input:focus { outline: none; border-color: var(--accent); }
+  .back-link { display: inline-block; margin-bottom: 16px; color: var(--text-muted); font-size: 0.85rem; }
+  .back-link:hover { color: var(--accent); }
+  #new-key-banner { display: none; background: var(--bg-card); border: 1px solid var(--accent); border-radius: 8px; padding: 16px; margin-bottom: 20px; }
+  #new-key-banner .warning { color: var(--danger); font-size: 0.85rem; margin-top: 8px; }
+</style>
+</head><body>
+<header><div class="container">
+  <h1>${escapeHtml(service)} — API Keys</h1>
+  <a href="/" class="btn btn-ghost">Back</a>
+</div></header>
+<div class="container">
+  <div id="new-key-banner">
+    <strong>New API key created:</strong>
+    <div class="key-reveal" id="new-key-value"></div>
+    <p class="warning">Copy this key now. It won't be shown again.</p>
+    <button class="btn btn-ghost" onclick="document.getElementById('new-key-banner').style.display='none'">Dismiss</button>
+  </div>
+  <div class="create-form">
+    <input type="text" id="key-name" placeholder="Key name (e.g. my-agent)" maxlength="64">
+    <button class="btn btn-primary" onclick="createKey()">Create key</button>
+  </div>
+  <table class="key-table">
+    <thead><tr><th>Name</th><th>Key</th><th>Created</th><th>Last used</th><th></th></tr></thead>
+    <tbody id="keys-body"></tbody>
+  </table>
+  <p class="empty" id="no-keys" style="display:none">No API keys yet. Create one above.</p>
+</div>
+<script>
+async function loadKeys() {
+  const res = await fetch("/api/keys");
+  const keys = await res.json();
+  const tbody = document.getElementById("keys-body");
+  const empty = document.getElementById("no-keys");
+  if (keys.length === 0) { tbody.innerHTML = ""; empty.style.display = "block"; return; }
+  empty.style.display = "none";
+  tbody.innerHTML = keys.map(k => \`<tr>
+    <td>\${esc(k.name)}</td>
+    <td><span class="key-prefix">\${esc(k.prefix)}...</span></td>
+    <td>\${new Date(k.created).toLocaleDateString()}</td>
+    <td>\${k.last_used ? new Date(k.last_used).toLocaleDateString() : "Never"}</td>
+    <td><button class="btn btn-danger" onclick="revokeKey(\${k.id})">Revoke</button></td>
+  </tr>\`).join("");
+}
+async function createKey() {
+  const name = document.getElementById("key-name").value.trim();
+  if (!name) return;
+  const res = await fetch("/api/keys", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({name}) });
+  if (!res.ok) return;
+  const data = await res.json();
+  document.getElementById("new-key-value").textContent = data.key;
+  document.getElementById("new-key-banner").style.display = "block";
+  document.getElementById("key-name").value = "";
+  loadKeys();
+}
+async function revokeKey(id) {
+  if (!confirm("Revoke this API key?")) return;
+  await fetch("/api/keys/" + id, { method: "DELETE" });
+  loadKeys();
+}
+function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+loadKeys();
+</script>
+</body></html>`;
+  return new Response(html, { headers: { "Content-Type": "text/html" } });
+}
+
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
