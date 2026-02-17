@@ -20,7 +20,7 @@ import {
   adminPage,
 } from "@jade-memory/shared";
 
-export function createRoutes(storage: JournalStorage, db: Database, apiKey: string) {
+export function createRoutes(storage: JournalStorage, db: Database, hmacSecret: string) {
   initUsersTable(db);
   initApiKeysTable(db);
 
@@ -31,14 +31,14 @@ export function createRoutes(storage: JournalStorage, db: Database, apiKey: stri
 
     // Static UI
     if (path === "/" && method === "GET") {
-      const user = await checkSession(req, apiKey);
+      const user = await checkSession(req, hmacSecret);
       if (!user) return Response.redirect("/login", 302);
       return serveIndexHtml();
     }
 
     // Admin page (session-protected)
     if (path === "/admin" && method === "GET") {
-      const user = await checkSession(req, apiKey);
+      const user = await checkSession(req, hmacSecret);
       if (!user) return Response.redirect("/login", 302);
       return adminPage("jade-journal");
     }
@@ -63,7 +63,7 @@ export function createRoutes(storage: JournalStorage, db: Database, apiKey: stri
       }
       await createUser(db, username, password);
       const payload = makeSessionPayload(username);
-      const cookie = await signCookie(payload, apiKey);
+      const cookie = await signCookie(payload, hmacSecret);
       return new Response(null, {
         status: 302,
         headers: {
@@ -84,7 +84,7 @@ export function createRoutes(storage: JournalStorage, db: Database, apiKey: stri
         return loginPage("jade-journal", "Invalid username or password");
       }
       const payload = makeSessionPayload(username);
-      const cookie = await signCookie(payload, apiKey);
+      const cookie = await signCookie(payload, hmacSecret);
       return new Response(null, {
         status: 302,
         headers: {
@@ -107,7 +107,7 @@ export function createRoutes(storage: JournalStorage, db: Database, apiKey: stri
 
     // All remaining /api routes require auth
     if (path.startsWith("/api/")) {
-      const user = await checkSession(req, apiKey);
+      const user = await checkSession(req, hmacSecret);
       if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
       // GET /api/entries

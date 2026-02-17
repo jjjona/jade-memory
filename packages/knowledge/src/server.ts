@@ -4,7 +4,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { z } from "zod/v4";
 import { KnowledgeStorage } from "./storage";
 import { createRoutes } from "./routes";
-import { getEmbedding, validateAuth, unauthorizedResponse, initApiKeysTable, validateApiKeyFromDb } from "@jade-memory/shared";
+import { getEmbedding, initApiKeysTable, validateApiKeyFromDb, getOrCreateHmacSecret } from "@jade-memory/shared";
 import type { KnowledgeType } from "@jade-memory/shared";
 
 const VALID_TYPES = ["fact", "preference", "decision", "procedure", "troubleshooting", "general"] as const;
@@ -66,10 +66,11 @@ export function createMcpServer(storage: KnowledgeStorage): McpServer {
   return mcp;
 }
 
-export function startServer(storage: KnowledgeStorage, port: number, apiKey: string): ReturnType<typeof Bun.serve> {
+export function startServer(storage: KnowledgeStorage, port: number): ReturnType<typeof Bun.serve> {
   const db = storage.getDb();
   initApiKeysTable(db);
-  const handleRoute = createRoutes(storage, db, apiKey);
+  const hmacSecret = getOrCreateHmacSecret(db);
+  const handleRoute = createRoutes(storage, db, hmacSecret);
 
   return Bun.serve({
     port,
@@ -81,8 +82,8 @@ export function startServer(storage: KnowledgeStorage, port: number, apiKey: str
       }
 
       if (url.pathname === "/mcp") {
-        if (!validateAuth(req, apiKey) && !validateMcpAuth(req, db)) {
-          return unauthorizedResponse();
+        if (!validateMcpAuth(req, db)) {
+          return new Response("Unauthorized", { status: 401 });
         }
 
         const mcp = createMcpServer(storage);

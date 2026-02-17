@@ -1,9 +1,8 @@
 import { describe, test, expect, beforeAll, afterAll, mock } from "bun:test";
 import { JournalStorage } from "../src/storage";
 import { EMBEDDING_DIMS } from "@jade-memory/shared";
-import { signCookie, makeSessionPayload, createApiKey, initApiKeysTable } from "@jade-memory/shared";
+import { signCookie, makeSessionPayload, createApiKey, getOrCreateHmacSecret } from "@jade-memory/shared";
 
-const TEST_API_KEY = "test-journal-routes-key";
 const TEST_PORT = 19201;
 
 function randomEmbedding(): Float32Array {
@@ -15,14 +14,15 @@ function randomEmbedding(): Float32Array {
 const mockEmbedding = randomEmbedding();
 const originalFetch = globalThis.fetch;
 
-async function sessionCookie(): Promise<string> {
-  const payload = makeSessionPayload("admin", 7);
-  return signCookie(payload, TEST_API_KEY);
-}
-
 describe("Journal Routes", () => {
   let server: ReturnType<typeof Bun.serve>;
   let storage: JournalStorage;
+  let hmacSecret: string;
+
+  async function sessionCookie(): Promise<string> {
+    const payload = makeSessionPayload("admin", 7);
+    return signCookie(payload, hmacSecret);
+  }
 
   beforeAll(async () => {
     globalThis.fetch = mock((input: any, init?: any) => {
@@ -40,7 +40,10 @@ describe("Journal Routes", () => {
 
     storage = new JournalStorage(":memory:");
     const { startServer } = await import("../src/server");
-    server = startServer(storage, TEST_PORT, TEST_API_KEY);
+    server = startServer(storage, TEST_PORT);
+
+    // Read the HMAC secret the server generated
+    hmacSecret = getOrCreateHmacSecret(storage.getDb());
 
     // Seed data
     storage.write("first journal entry", randomEmbedding());

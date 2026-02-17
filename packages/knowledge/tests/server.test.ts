@@ -1,8 +1,7 @@
 import { describe, test, expect, beforeAll, afterAll, mock, beforeEach, afterEach } from "bun:test";
 import { KnowledgeStorage } from "../src/storage";
-import { EMBEDDING_DIMS } from "@jade-memory/shared";
+import { EMBEDDING_DIMS, createApiKey } from "@jade-memory/shared";
 
-const TEST_API_KEY = "test-key-123";
 const TEST_PORT = 19100;
 
 function randomEmbedding(): Float32Array {
@@ -36,7 +35,7 @@ describe("Knowledge Server", () => {
 
     storage = new KnowledgeStorage(":memory:");
     const { startServer } = await import("../src/server");
-    server = startServer(storage, TEST_PORT, TEST_API_KEY);
+    server = startServer(storage, TEST_PORT);
   });
 
   afterAll(() => {
@@ -67,13 +66,15 @@ describe("Knowledge Server", () => {
     expect(res.status).toBe(404);
   });
 
-  test("POST /mcp with auth accepts MCP initialize", async () => {
+  test("POST /mcp with DB key accepts MCP initialize", async () => {
+    const db = storage.getDb();
+    const { key } = createApiKey(db, "server-test-key");
     const res = await originalFetch(`http://localhost:${TEST_PORT}/mcp`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "Accept": "application/json, text/event-stream",
-        "Authorization": `Bearer ${TEST_API_KEY}`,
+        "Authorization": `Bearer ${key}`,
       },
       body: JSON.stringify({
         jsonrpc: "2.0",

@@ -1,6 +1,8 @@
 import { describe, test, expect, beforeEach, afterEach } from "bun:test";
 import { Database } from "bun:sqlite";
 import {
+  initSettingsTable,
+  getOrCreateHmacSecret,
   initUsersTable,
   userCount,
   createUser,
@@ -34,6 +36,36 @@ describe("web-auth", () => {
 
   afterEach(() => {
     db.close();
+  });
+
+  describe("settings table / HMAC secret", () => {
+    test("initSettingsTable creates table without error", () => {
+      initSettingsTable(db);
+      // Should not throw on double init
+      initSettingsTable(db);
+    });
+
+    test("getOrCreateHmacSecret generates a 64-char hex secret", () => {
+      const secret = getOrCreateHmacSecret(db);
+      expect(secret).toMatch(/^[0-9a-f]{64}$/);
+    });
+
+    test("getOrCreateHmacSecret returns the same secret on subsequent calls", () => {
+      const first = getOrCreateHmacSecret(db);
+      const second = getOrCreateHmacSecret(db);
+      expect(first).toBe(second);
+    });
+
+    test("different databases get different secrets", () => {
+      const db2 = new Database(":memory:");
+      try {
+        const secret1 = getOrCreateHmacSecret(db);
+        const secret2 = getOrCreateHmacSecret(db2);
+        expect(secret1).not.toBe(secret2);
+      } finally {
+        db2.close();
+      }
+    });
   });
 
   describe("user CRUD", () => {

@@ -6,7 +6,7 @@ Persistent knowledge base and journal for AI agents. Two MCP servers backed by a
 
 **Journal** is a free-form, append-only cognitive tool. Agents write thoughts, reflections, and session notes. Value is in the writing process (structuring thinking), not just retrieval. No categories or sections — semantics live in the content itself.
 
-Both use vector embeddings (768-dim, gte-multilingual-base) for semantic search via sqlite-vec. Both are accessible remotely via MCP Streamable HTTP transport with bearer token auth.
+Both use vector embeddings (768-dim, gte-multilingual-base) for semantic search via sqlite-vec. Both are accessible remotely via MCP Streamable HTTP transport with bearer token auth. API keys are created through the web admin UI — no env vars needed.
 
 ## Architecture
 
@@ -73,13 +73,8 @@ For comparison, the Playwright MCP adds ~13,700 tokens.
 ```bash
 git clone <repo-url> jade-memory
 cd jade-memory
-
-# Create .env with your API keys
 cp .env.example .env
-
-# Generate secure API keys
-sed -i "s/KNOWLEDGE_API_KEY=.*/KNOWLEDGE_API_KEY=$(openssl rand -hex 32)/" .env
-sed -i "s/JOURNAL_API_KEY=.*/JOURNAL_API_KEY=$(openssl rand -hex 32)/" .env
+# Edit .env if you need to change ports or DB paths (no API keys needed)
 ```
 
 ### 2. Build and start
@@ -92,23 +87,29 @@ First build downloads the embedding model (~1.2GB) and bakes it into the image. 
 
 The embedding sidecar has a health check with a 120-second start period to allow for model loading. The knowledge and journal containers wait for it to be healthy before starting.
 
-### 3. Verify
+### 3. Create admin account
+
+Visit `http://<host>:3100` (knowledge) or `http://<host>:3101` (journal) in your browser. On first visit you'll be prompted to create an admin account.
+
+### 4. Create API keys
+
+Log in to the web UI, go to `/admin`, and create API keys. These are used by MCP clients (Claude Code, OpenCode, etc.) to authenticate. Copy the key immediately — it's only shown once.
+
+### 5. Verify
 
 ```bash
-# Check all containers are running
-docker compose ps
-
-# Test embedding sidecar (internal, from host)
-docker compose exec jade-embeddings curl -s http://localhost:3102/health
-
-# Test knowledge MCP (no auth required for /health)
+# Health checks (no auth required)
 curl http://localhost:3100/health
-
-# Test journal MCP (no auth required for /health)
 curl http://localhost:3101/health
+
+# Test MCP auth with your API key
+curl -X POST http://localhost:3100/mcp \
+  -H "Authorization: Bearer <your-api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}'
 ```
 
-### 4. (Optional) Reverse proxy
+### 6. (Optional) Reverse proxy
 
 If you want to expose the MCPs over HTTPS via traefik or another reverse proxy:
 
@@ -120,9 +121,11 @@ docker compose up -d
 
 ## Connecting to agents
 
+API keys are created through the web admin UI at `/admin` after logging in. Replace `<API_KEY>` below with a key you created there.
+
 ### Claude Code
 
-Add the servers to your Claude Code MCP configuration in `~/.claude.json` under your project's `mcpServers`:
+Add to `~/.claude.json` (or project-level `.claude/settings.json`) under `mcpServers`:
 
 ```json
 {
@@ -131,21 +134,46 @@ Add the servers to your Claude Code MCP configuration in `~/.claude.json` under 
       "type": "http",
       "url": "http://<host>:3100/mcp",
       "headers": {
-        "Authorization": "Bearer <KNOWLEDGE_API_KEY>"
+        "Authorization": "Bearer <API_KEY>"
       }
     },
     "jade-journal": {
       "type": "http",
       "url": "http://<host>:3101/mcp",
       "headers": {
-        "Authorization": "Bearer <JOURNAL_API_KEY>"
+        "Authorization": "Bearer <API_KEY>"
       }
     }
   }
 }
 ```
 
-Replace `<host>` with the IP or hostname of your Docker host, and `<KNOWLEDGE_API_KEY>`/`<JOURNAL_API_KEY>` with the values from your `.env` file.
+### OpenCode
+
+Add to `opencode.json` in your project root:
+
+```json
+{
+  "mcp": {
+    "jade-knowledge": {
+      "type": "remote",
+      "url": "http://<host>:3100/mcp",
+      "headers": {
+        "Authorization": "Bearer <API_KEY>"
+      }
+    },
+    "jade-journal": {
+      "type": "remote",
+      "url": "http://<host>:3101/mcp",
+      "headers": {
+        "Authorization": "Bearer <API_KEY>"
+      }
+    }
+  }
+}
+```
+
+You can use `{env:KNOWLEDGE_API_KEY}` instead of a literal key to reference environment variables.
 
 ### Other MCP clients
 
@@ -210,12 +238,14 @@ uvicorn main:app --port 3102
 
 # Terminal 2: Start knowledge MCP
 cd packages/knowledge
-KNOWLEDGE_API_KEY=dev EMBEDDINGS_URL=http://localhost:3102 bun run src/index.ts
+EMBEDDINGS_URL=http://localhost:3102 bun run src/index.ts
 
 # Terminal 3: Start journal MCP
 cd packages/journal
-JOURNAL_API_KEY=dev EMBEDDINGS_URL=http://localhost:3102 bun run src/index.ts
+EMBEDDINGS_URL=http://localhost:3102 bun run src/index.ts
 ```
+
+No API keys needed at startup. Visit `http://localhost:3100` to create an admin account, then go to `/admin` to create API keys for MCP clients.
 
 ## Resource usage
 

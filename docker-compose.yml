@@ -20,7 +20,6 @@ services:
       - "${KNOWLEDGE_PORT:-3100}:3100"
     environment:
       - KNOWLEDGE_PORT=3100
-      - KNOWLEDGE_API_KEY=${KNOWLEDGE_API_KEY}
       - KNOWLEDGE_DB_PATH=/data/knowledge.db
       - EMBEDDINGS_URL=http://jade-embeddings:3102
     volumes:
@@ -45,7 +44,6 @@ services:
       - "${JOURNAL_PORT:-3101}:3101"
     environment:
       - JOURNAL_PORT=3101
-      - JOURNAL_API_KEY=${JOURNAL_API_KEY}
       - JOURNAL_DB_PATH=/data/journal.db
       - EMBEDDINGS_URL=http://jade-embeddings:3102
     volumes:

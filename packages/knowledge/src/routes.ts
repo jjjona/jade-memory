@@ -23,7 +23,7 @@ import {
 
 const VALID_TYPES = ["fact", "preference", "decision", "procedure", "troubleshooting", "general"];
 
-export function createRoutes(storage: KnowledgeStorage, db: Database, apiKey: string) {
+export function createRoutes(storage: KnowledgeStorage, db: Database, hmacSecret: string) {
   initUsersTable(db);
   initApiKeysTable(db);
 
@@ -34,14 +34,14 @@ export function createRoutes(storage: KnowledgeStorage, db: Database, apiKey: st
 
     // Static UI
     if (path === "/" && method === "GET") {
-      const user = await checkSession(req, apiKey);
+      const user = await checkSession(req, hmacSecret);
       if (!user) return Response.redirect("/login", 302);
       return serveIndexHtml();
     }
 
     // Admin page (session-protected)
     if (path === "/admin" && method === "GET") {
-      const user = await checkSession(req, apiKey);
+      const user = await checkSession(req, hmacSecret);
       if (!user) return Response.redirect("/login", 302);
       return adminPage("jade-knowledge");
     }
@@ -67,7 +67,7 @@ export function createRoutes(storage: KnowledgeStorage, db: Database, apiKey: st
       await createUser(db, username, password);
       // Auto-login after setup
       const payload = makeSessionPayload(username);
-      const cookie = await signCookie(payload, apiKey);
+      const cookie = await signCookie(payload, hmacSecret);
       return new Response(null, {
         status: 302,
         headers: {
@@ -88,7 +88,7 @@ export function createRoutes(storage: KnowledgeStorage, db: Database, apiKey: st
         return loginPage("jade-knowledge", "Invalid username or password");
       }
       const payload = makeSessionPayload(username);
-      const cookie = await signCookie(payload, apiKey);
+      const cookie = await signCookie(payload, hmacSecret);
       return new Response(null, {
         status: 302,
         headers: {
@@ -111,7 +111,7 @@ export function createRoutes(storage: KnowledgeStorage, db: Database, apiKey: st
 
     // All remaining /api routes require auth
     if (path.startsWith("/api/")) {
-      const user = await checkSession(req, apiKey);
+      const user = await checkSession(req, hmacSecret);
       if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
       // GET /api/entries

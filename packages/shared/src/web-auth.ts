@@ -1,6 +1,24 @@
 import { Database } from "bun:sqlite";
 import { THEME_CSS } from "./theme";
 
+// --- Settings table (auto-generated HMAC secret) ---
+
+export function initSettingsTable(db: Database): void {
+  db.run(`
+    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)
+  `);
+}
+
+export function getOrCreateHmacSecret(db: Database): string {
+  initSettingsTable(db);
+  const row = db.query("SELECT value FROM settings WHERE key = 'hmac_secret'").get() as { value: string } | null;
+  if (row) return row.value;
+  const secret = Array.from(crypto.getRandomValues(new Uint8Array(32)))
+    .map(b => b.toString(16).padStart(2, "0")).join("");
+  db.run("INSERT INTO settings (key, value) VALUES ('hmac_secret', ?)", [secret]);
+  return secret;
+}
+
 // --- User CRUD ---
 
 export function initUsersTable(db: Database): void {

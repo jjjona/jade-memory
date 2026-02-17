@@ -4,7 +4,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { z } from "zod/v4";
 import { JournalStorage } from "./storage";
 import { createRoutes } from "./routes";
-import { getEmbedding, validateAuth, unauthorizedResponse, initApiKeysTable, validateApiKeyFromDb } from "@jade-memory/shared";
+import { getEmbedding, initApiKeysTable, validateApiKeyFromDb, getOrCreateHmacSecret } from "@jade-memory/shared";
 
 export function createMcpServer(storage: JournalStorage): McpServer {
   const mcp = new McpServer({ name: "jade-journal", version: "0.1.0" });
@@ -60,10 +60,11 @@ export function createMcpServer(storage: JournalStorage): McpServer {
   return mcp;
 }
 
-export function startServer(storage: JournalStorage, port: number, apiKey: string): ReturnType<typeof Bun.serve> {
+export function startServer(storage: JournalStorage, port: number): ReturnType<typeof Bun.serve> {
   const db = storage.getDb();
   initApiKeysTable(db);
-  const handleRoute = createRoutes(storage, db, apiKey);
+  const hmacSecret = getOrCreateHmacSecret(db);
+  const handleRoute = createRoutes(storage, db, hmacSecret);
 
   return Bun.serve({
     port,
@@ -75,8 +76,8 @@ export function startServer(storage: JournalStorage, port: number, apiKey: strin
       }
 
       if (url.pathname === "/mcp") {
-        if (!validateAuth(req, apiKey) && !validateMcpAuth(req, db)) {
-          return unauthorizedResponse();
+        if (!validateMcpAuth(req, db)) {
+          return new Response("Unauthorized", { status: 401 });
         }
 
         const mcp = createMcpServer(storage);
