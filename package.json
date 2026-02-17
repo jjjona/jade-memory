@@ -5,8 +5,5 @@
     "packages/shared",
     "packages/knowledge",
     "packages/journal"
-  ],
-  "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.26.0"
-  }
+  ]
 }
