@@ -149,7 +149,7 @@ export function createRoutes(storage: KnowledgeStorage, db: Database, hmacSecret
         const typeParam = url.searchParams.get("type");
         const type = typeParam && VALID_TYPES.includes(typeParam) ? typeParam as KnowledgeType : undefined;
         const embedding = await getEmbedding(q);
-        const entries = storage.recall(embedding, limit, type);
+        const entries = storage.recall(embedding, limit, type, q);
         return Response.json({ entries, total: entries.length, limit, offset: 0 });
       }
 

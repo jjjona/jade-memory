@@ -159,4 +159,90 @@ describe("KnowledgeStorage", () => {
     const deleted = storage.forget(9999);
     expect(deleted).toBe(false);
   });
+
+  // --- Hybrid recall (vector + keyword) ---
+
+  test("recall with query finds keyword matches missed by vector search", () => {
+    // Query embedding: all positive
+    const queryEmb = new Float32Array(EMBEDDING_DIMS);
+    for (let i = 0; i < EMBEDDING_DIMS; i++) queryEmb[i] = 1.0;
+
+    // Opposite embedding: all negative (maximally far from query)
+    const oppositeEmb = new Float32Array(EMBEDDING_DIMS);
+    for (let i = 0; i < EMBEDDING_DIMS; i++) oppositeEmb[i] = -1.0;
+
+    // 3 entries close to query embedding
+    for (let i = 0; i < 3; i++) {
+      storage.store(`close entry ${i}`, "general", [], similarEmbedding(queryEmb, 0.05));
+    }
+
+    // 1 entry far from query embedding but matching keywords
+    storage.store("deploy checklist steps", "procedure", ["deploy"], oppositeEmb);
+
+    // Pure vector recall — deploy entry should be ranked last (highest distance)
+    const pureResults = storage.recall(queryEmb, 3);
+    expect(pureResults.map(r => r.content)).not.toContain("deploy checklist steps");
+
+    // Hybrid recall — deploy entry SHOULD appear thanks to keyword match
+    const hybridResults = storage.recall(queryEmb, 5, undefined, "deploy checklist");
+    expect(hybridResults.map(r => r.content)).toContain("deploy checklist steps");
+  });
+
+  test("recall with query boosts entries matching both vector and keyword", () => {
+    const queryEmb = new Float32Array(EMBEDDING_DIMS);
+    for (let i = 0; i < EMBEDDING_DIMS; i++) queryEmb[i] = 1.0;
+
+    // Two entries equally close to the query embedding
+    const emb1 = similarEmbedding(queryEmb, 0.01);
+    const emb2 = similarEmbedding(queryEmb, 0.01);
+    storage.store("network topology diagram", "fact", ["infra"], emb1);
+    storage.store("unrelated but close embedding", "fact", [], emb2);
+
+    // Hybrid recall with keyword matching first entry
+    const results = storage.recall(queryEmb, 10, undefined, "network topology");
+    const first = results.find(r => r.content === "network topology diagram")!;
+    const second = results.find(r => r.content === "unrelated but close embedding")!;
+    // The keyword-matched entry should have a lower (better) distance due to boost
+    expect(first.distance).toBeLessThan(second.distance);
+  });
+
+  test("recall with query matching type name includes type-matched entries", () => {
+    const queryEmb = new Float32Array(EMBEDDING_DIMS);
+    for (let i = 0; i < EMBEDDING_DIMS; i++) queryEmb[i] = 1.0;
+
+    const oppositeEmb = new Float32Array(EMBEDDING_DIMS);
+    for (let i = 0; i < EMBEDDING_DIMS; i++) oppositeEmb[i] = -1.0;
+
+    // Close entries (general type)
+    for (let i = 0; i < 5; i++) {
+      storage.store(`general entry ${i}`, "general", [], similarEmbedding(queryEmb, 0.05));
+    }
+
+    // Far entry but with matching type
+    storage.store("fix for segfault in parser", "troubleshooting", [], oppositeEmb);
+
+    // Query containing type name "troubleshooting"
+    const results = storage.recall(queryEmb, 6, undefined, "troubleshooting");
+    expect(results.map(r => r.content)).toContain("fix for segfault in parser");
+  });
+
+  test("recall with query still works when query has no keyword matches", () => {
+    const emb = randomEmbedding();
+    storage.store("some content", "fact", [], similarEmbedding(emb, 0.01));
+    storage.store("other content", "fact", [], similarEmbedding(emb, 0.02));
+
+    // Query with text that matches nothing — should still return vector results
+    const results = storage.recall(emb, 10, undefined, "xyznonexistent");
+    expect(results.length).toBe(2);
+  });
+
+  test("recall without query is backward compatible (pure vector)", () => {
+    const emb = randomEmbedding();
+    storage.store("entry a", "fact", [], similarEmbedding(emb, 0.01));
+    storage.store("entry b", "decision", [], randomEmbedding());
+
+    const results = storage.recall(emb, 10);
+    expect(results.length).toBe(2);
+    expect(results[0].content).toBe("entry a");
+  });
 });

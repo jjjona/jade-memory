@@ -21,7 +21,7 @@ export function createMcpServer(storage: KnowledgeStorage): McpServer {
     },
   }, async (args) => {
     const embedding = await getEmbedding(args.query);
-    const results = storage.recall(embedding, args.limit, args.type as KnowledgeType | undefined);
+    const results = storage.recall(embedding, args.limit, args.type as KnowledgeType | undefined, args.query);
     return {
       content: [{
         type: "text" as const,
