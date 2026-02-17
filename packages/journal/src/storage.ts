@@ -98,6 +98,10 @@ export class JournalStorage {
     ).get(id) as JournalEntry | null;
   }
 
+  getDb(): Database {
+    return this.db;
+  }
+
   close(): void {
     this.db.close();
   }
