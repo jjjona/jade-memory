@@ -1,0 +1,87 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { z } from "zod/v4";
+import { JournalStorage } from "./storage";
+import { getEmbedding, validateAuth, unauthorizedResponse } from "@jade-memory/shared";
+
+export function createMcpServer(storage: JournalStorage): McpServer {
+  const mcp = new McpServer({ name: "jade-journal", version: "0.1.0" });
+
+  mcp.registerTool("write", {
+    description: "Record journal entry",
+    inputSchema: {
+      content: z.string().describe("Journal entry content"),
+    },
+  }, async (args) => {
+    const embedding = await getEmbedding(args.content);
+    const id = storage.write(args.content, embedding);
+    return {
+      content: [{
+        type: "text" as const,
+        text: JSON.stringify({ id, written: true }),
+      }],
+    };
+  });
+
+  mcp.registerTool("search", {
+    description: "Semantic search journal",
+    inputSchema: {
+      query: z.string().describe("Search query"),
+      limit: z.number().int().min(1).max(50).default(10).describe("Max results"),
+    },
+  }, async (args) => {
+    const embedding = await getEmbedding(args.query);
+    const results = storage.search(embedding, args.limit);
+    return {
+      content: [{
+        type: "text" as const,
+        text: JSON.stringify(results, null, 2),
+      }],
+    };
+  });
+
+  mcp.registerTool("recent", {
+    description: "List recent entries",
+    inputSchema: {
+      limit: z.number().int().min(1).max(50).default(10).describe("Max entries"),
+    },
+  }, async (args) => {
+    const entries = storage.recent(args.limit);
+    return {
+      content: [{
+        type: "text" as const,
+        text: JSON.stringify(entries, null, 2),
+      }],
+    };
+  });
+
+  return mcp;
+}
+
+export function startServer(storage: JournalStorage, port: number, apiKey: string): ReturnType<typeof Bun.serve> {
+  const mcp = createMcpServer(storage);
+
+  return Bun.serve({
+    port,
+    async fetch(req: Request): Promise<Response> {
+      const url = new URL(req.url);
+
+      if (url.pathname === "/health") {
+        return Response.json({ status: "ok", service: "jade-journal" });
+      }
+
+      if (url.pathname === "/mcp") {
+        if (!validateAuth(req, apiKey)) {
+          return unauthorizedResponse();
+        }
+
+        const transport = new WebStandardStreamableHTTPServerTransport();
+        await mcp.connect(transport);
+        const response = await transport.handleRequest(req);
+        return response;
+      }
+
+      return new Response("Not Found", { status: 404 });
+    },
+  });
+}
