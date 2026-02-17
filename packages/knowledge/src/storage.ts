@@ -74,12 +74,13 @@ export class KnowledgeStorage {
   }
 
   private static VALID_TYPES = new Set(["fact", "preference", "decision", "procedure", "troubleshooting", "general"]);
+  private static KEYWORD_BOOST = 0.85;
 
   recall(embedding: Float32Array, limit: number = 10, type?: KnowledgeType, query?: string): RecallResult[] {
     const vecBuf = Buffer.from(embedding.buffer);
 
     // 1. Vector search (KNN)
-    const fetchK = type ? limit * 3 : limit * 2;
+    const fetchK = type ? limit * 3 : limit;
     const vecRows = this.db.query(`
       SELECT rowid, distance
       FROM knowledge_vecs
@@ -93,32 +94,41 @@ export class KnowledgeStorage {
       distMap.set(r.rowid, r.distance);
     }
 
-    // 2. Keyword search via FTS5 (if query provided)
+    // 2. Hybrid: keyword search + type boost (if query provided)
     if (query) {
-      const ftsIds = this.ftsSearch(query, limit);
-      for (const id of ftsIds) {
-        if (distMap.has(id)) {
-          // Boost: reduce distance, cap at 0.80 for weak vector matches
-          distMap.set(id, Math.min(distMap.get(id)! * 0.85, 0.80));
-        } else {
-          // Keyword-only match: score between good and weak vector matches
-          distMap.set(id, 0.85);
-        }
-      }
+      const extraIds = new Set<number>();
 
-      // 3. Type-name auto-boost
+      // FTS5 keyword matches
+      for (const id of this.ftsSearch(query, limit)) extraIds.add(id);
+
+      // Type-name auto-include
       const queryLower = query.toLowerCase();
       for (const t of KnowledgeStorage.VALID_TYPES) {
         if (queryLower.includes(t)) {
           const typeRows = this.db.query(
             "SELECT id FROM knowledge WHERE type = ? ORDER BY id DESC LIMIT ?"
           ).all(t, Math.ceil(limit / 2)) as Array<{ id: number }>;
-          for (const row of typeRows) {
-            if (!distMap.has(row.id)) {
-              distMap.set(row.id, 0.92);
-            }
-          }
+          for (const row of typeRows) extraIds.add(row.id);
           break;
+        }
+      }
+
+      // Compute real distances for entries not in vector results
+      const missing = [...extraIds].filter(id => !distMap.has(id));
+      if (missing.length > 0) {
+        const stmt = this.db.query("SELECT embedding FROM knowledge_vecs WHERE rowid = ?");
+        for (const id of missing) {
+          const row = stmt.get(id) as { embedding: Uint8Array } | null;
+          if (row) {
+            distMap.set(id, l2Distance(embedding, new Float32Array(new Uint8Array(row.embedding).buffer)));
+          }
+        }
+      }
+
+      // Boost all keyword/type-matched entries
+      for (const id of extraIds) {
+        if (distMap.has(id)) {
+          distMap.set(id, distMap.get(id)! * KnowledgeStorage.KEYWORD_BOOST);
         }
       }
     }
@@ -223,4 +233,13 @@ export class KnowledgeStorage {
   close(): void {
     this.db.close();
   }
+}
+
+function l2Distance(a: Float32Array, b: Float32Array): number {
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) {
+    const d = a[i] - b[i];
+    sum += d * d;
+  }
+  return Math.sqrt(sum);
 }
