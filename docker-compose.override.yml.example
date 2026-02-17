@@ -1,0 +1,18 @@
+# Deployment-specific overrides (traefik labels, domain names)
+# Copy to docker-compose.override.yml and adjust for your environment
+services:
+  jade-knowledge:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.jade-knowledge.rule=Host(`knowledge.example.com`)"
+      - "traefik.http.routers.jade-knowledge.entrypoints=websecure"
+      - "traefik.http.routers.jade-knowledge.tls.certresolver=letsencrypt"
+      - "traefik.http.services.jade-knowledge.loadbalancer.server.port=3100"
+
+  jade-journal:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.jade-journal.rule=Host(`journal.example.com`)"
+      - "traefik.http.routers.jade-journal.entrypoints=websecure"
+      - "traefik.http.routers.jade-journal.tls.certresolver=letsencrypt"
+      - "traefik.http.services.jade-journal.loadbalancer.server.port=3101"
