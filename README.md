@@ -125,6 +125,20 @@ API keys are created through the web admin UI at `/admin` after logging in. Repl
 
 ### Claude Code
 
+#### Option A: CLI (recommended)
+
+```bash
+claude mcp add --transport http jade-knowledge http://<host>:3100/mcp \
+  --header "Authorization: Bearer <API_KEY>"
+
+claude mcp add --transport http jade-journal http://<host>:3101/mcp \
+  --header "Authorization: Bearer <API_KEY>"
+```
+
+Use `--scope user` to make them available across all projects, or `--scope local` (default) for the current project only.
+
+#### Option B: JSON config
+
 Add to `~/.claude.json` (or project-level `.claude/settings.json`) under `mcpServers`:
 
 ```json
