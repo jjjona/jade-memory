@@ -16,3 +16,11 @@ services:
       - "traefik.http.routers.jade-journal.entrypoints=websecure"
       - "traefik.http.routers.jade-journal.tls.certresolver=letsencrypt"
       - "traefik.http.services.jade-journal.loadbalancer.server.port=3101"
+
+  jade-media:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.jade-media.rule=Host(`media.example.com`)"
+      - "traefik.http.routers.jade-media.entrypoints=websecure"
+      - "traefik.http.routers.jade-media.tls.certresolver=letsencrypt"
+      - "traefik.http.services.jade-media.loadbalancer.server.port=3103"

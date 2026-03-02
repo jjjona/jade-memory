@@ -4,7 +4,8 @@
   "workspaces": [
     "packages/shared",
     "packages/knowledge",
-    "packages/journal"
+    "packages/journal",
+    "packages/media"
   ],
   "scripts": {
     "test": "bun test"

@@ -59,9 +59,34 @@ services:
       timeout: 5s
       retries: 3
 
+  jade-media:
+    build:
+      context: .
+      dockerfile: packages/media/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${MEDIA_PORT:-3103}:3103"
+    environment:
+      - MEDIA_PORT=3103
+      - MEDIA_DB_PATH=/data/media.db
+      - EMBEDDINGS_URL=http://jade-embeddings:3102
+    volumes:
+      - media-data:/data
+    networks:
+      - jade-memory
+    depends_on:
+      jade-embeddings:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://localhost:3103/health').then(r=>{if(!r.ok)process.exit(1)})"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
 volumes:
   knowledge-data:
   journal-data:
+  media-data:
 
 networks:
   jade-memory:

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>jade-media</title>
+<style>
+  :root {
+    --bg: #1a1a1a; --bg-card: #242424; --bg-hover: #2a2a2a; --bg-input: #1e1e1e;
+    --border: #333; --text: #c4b89a; --text-muted: #8a8070;
+    --accent: #7a8450; --accent-hover: #8a9460;
+    --danger: #a04040; --danger-hover: #b04848;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+  .container { max-width: 900px; margin: 0 auto; padding: 0 20px; }
+  header { background: var(--bg-card); border-bottom: 1px solid var(--border); padding: 16px 0; margin-bottom: 24px; }
+  header .container { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 1.2rem; color: var(--accent); white-space: nowrap; }
+  .search-box { flex: 1; max-width: 400px; padding: 8px 12px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 0.9rem; }
+  .search-box:focus { outline: none; border-color: var(--accent); }
+  .btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem; transition: background 0.15s; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-danger { background: var(--danger); color: #fff; font-size: 0.8rem; padding: 4px 10px; }
+  .btn-danger:hover { background: var(--danger-hover); }
+  .btn-ghost { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { background: var(--bg-hover); }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+  .pill { padding: 4px 12px; border-radius: 16px; font-size: 0.8rem; cursor: pointer; border: 1px solid var(--border); background: transparent; color: var(--text-muted); transition: all 0.15s; }
+  .pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .pill:hover:not(.active) { background: var(--bg-hover); }
+  .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 12px; cursor: pointer; transition: border-color 0.15s; }
+  .card:hover { border-color: var(--accent); }
+  .card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 0.8rem; color: var(--text-muted); flex-wrap: wrap; }
+  .badge { padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; color: #ddd; }
+  .badge-book { background: #4a6a7a; } .badge-transcript { background: #6a5a7a; } .badge-article { background: #7a6a4a; }
+  .content-preview { white-space: pre-wrap; word-break: break-word; font-size: 0.9rem; max-height: 120px; overflow: hidden; }
+  .section-label { color: var(--accent); font-size: 0.75rem; font-weight: 600; }
+  .source-meta { font-size: 0.75rem; color: var(--text-muted); }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 100; }
+  .modal { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 24px; max-width: 800px; width: 90%; max-height: 85vh; overflow-y: auto; }
+  .modal h2 { margin-bottom: 16px; font-size: 1.1rem; color: var(--accent); }
+  .modal .content { white-space: pre-wrap; word-break: break-word; }
+  .modal .meta { color: var(--text-muted); font-size: 0.8rem; margin-bottom: 12px; }
+  .modal .actions { margin-top: 16px; display: flex; gap: 8px; justify-content: flex-end; }
+  .stats { color: var(--text-muted); font-size: 0.85rem; margin-bottom: 16px; }
+  .empty { text-align: center; color: var(--text-muted); padding: 40px; }
+  .context-chunk { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 12px; margin-bottom: 8px; }
+  .context-chunk.target { border-color: var(--accent); background: var(--bg-hover); }
+  .context-chunk .chunk-header { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 6px; }
+  .context-chunk .chunk-content { white-space: pre-wrap; word-break: break-word; font-size: 0.85rem; }
+  .back-link { display: inline-block; margin-bottom: 16px; color: var(--accent); cursor: pointer; font-size: 0.85rem; }
+  .back-link:hover { color: var(--accent-hover); }
+  .source-card { display: flex; justify-content: space-between; align-items: center; }
+  .source-info { flex: 1; }
+  .source-actions { flex-shrink: 0; }
+  .chunk-count { font-size: 0.75rem; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<header>
+  <div class="container">
+    <h1>jade-media</h1>
+    <input type="search" class="search-box" id="searchBox" placeholder="Semantic search..." />
+    <div style="display:flex;gap:8px;align-items:center">
+      <a href="/admin" class="btn btn-ghost">API Keys</a>
+      <form method="POST" action="/api/logout" style="margin:0"><button type="submit" class="btn btn-ghost">Logout</button></form>
+    </div>
+  </div>
+</header>
+<div class="container">
+  <div class="filters" id="filters"></div>
+  <div class="stats" id="stats"></div>
+  <div id="content"></div>
+</div>
+<div id="modal"></div>
+<script>
+(function() {
+  const TYPES = ['all','book','transcript','article'];
+  let currentType = 'all';
+  let searchMode = false;
+  let searchQuery = '';
+  let viewMode = 'sources'; // 'sources' | 'search' | 'context'
+
+  const $filters = document.getElementById('filters');
+  const $content = document.getElementById('content');
+  const $stats = document.getElementById('stats');
+  const $modal = document.getElementById('modal');
+  const $search = document.getElementById('searchBox');
+
+  function renderFilters() {
+    $filters.innerHTML = TYPES.map(t =>
+      `<button class="pill${currentType === t ? ' active' : ''}" data-type="${t}">${t}</button>`
+    ).join('');
+  }
+
+  $filters.addEventListener('click', e => {
+    const pill = e.target.closest('.pill');
+    if (!pill) return;
+    currentType = pill.dataset.type;
+    searchMode = false;
+    $search.value = '';
+    load();
+  });
+
+  let searchTimer;
+  $search.addEventListener('input', e => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      searchQuery = e.target.value.trim();
+      if (searchQuery.length > 0) {
+        searchMode = true;
+        viewMode = 'search';
+        load();
+      } else {
+        searchMode = false;
+        viewMode = 'sources';
+        load();
+      }
+    }, 400);
+  });
+
+  async function load() {
+    if (searchMode) {
+      await loadSearch();
+    } else {
+      viewMode = 'sources';
+      await loadSources();
+    }
+    renderFilters();
+  }
+
+  async function loadSources() {
+    let url = '/api/sources?limit=50';
+    if (currentType !== 'all') url += `&type=${currentType}`;
+    const res = await fetch(url);
+    if (res.status === 401) { location.href = '/login'; return; }
+    const data = await res.json();
+    renderSources(data.sources);
+    $stats.textContent = `${data.sources.length} source${data.sources.length !== 1 ? 's' : ''}`;
+  }
+
+  function renderSources(sources) {
+    if (sources.length === 0) {
+      $content.innerHTML = '<div class="empty">No sources indexed yet</div>';
+      return;
+    }
+    $content.innerHTML = sources.map(s => {
+      const date = new Date(s.created).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' });
+      return `<div class="card" data-source-id="${s.id}">
+        <div class="source-card">
+          <div class="source-info">
+            <div class="card-header">
+              <span class="badge badge-${s.type}">${s.type}</span>
+              <span>${esc(s.author)}</span>
+              <span>${date}</span>
+            </div>
+            <div style="font-size:1rem;font-weight:500">${esc(s.title)}</div>
+          </div>
+          <div class="source-actions">
+            <button class="btn btn-danger delete-source" data-id="${s.id}">Delete</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  async function loadSearch() {
+    let url = `/api/search?q=${encodeURIComponent(searchQuery)}&limit=20`;
+    if (currentType !== 'all') url += `&type=${currentType}`;
+    const res = await fetch(url);
+    if (res.status === 401) { location.href = '/login'; return; }
+    const data = await res.json();
+    renderSearchResults(data.results);
+    $stats.textContent = `${data.total} result${data.total !== 1 ? 's' : ''}`;
+  }
+
+  function renderSearchResults(results) {
+    if (results.length === 0) {
+      $content.innerHTML = '<div class="empty">No results found</div>';
+      return;
+    }
+    $content.innerHTML = results.map(r => {
+      const dist = r.distance !== undefined ? `d=${r.distance.toFixed(3)}` : '';
+      return `<div class="card" data-chunk-id="${r.id}">
+        <div class="card-header">
+          <span class="badge badge-${r.source_type}">${r.source_type}</span>
+          <span class="source-meta">${esc(r.source_title)} — ${esc(r.source_author)}</span>
+          <span class="section-label">${esc(r.section)}</span>
+          <span>${dist}</span>
+        </div>
+        <div class="content-preview">${esc(r.content)}</div>
+      </div>`;
+    }).join('');
+  }
+
+  // Click handlers
+  $content.addEventListener('click', async e => {
+    // Delete source
+    const delBtn = e.target.closest('.delete-source');
+    if (delBtn) {
+      e.stopPropagation();
+      const id = delBtn.dataset.id;
+      if (!confirm('Delete this source and all its chunks?')) return;
+      await fetch(`/api/sources/${id}`, { method: 'DELETE' });
+      load();
+      return;
+    }
+
+    // Click on chunk card → show context
+    const chunkCard = e.target.closest('[data-chunk-id]');
+    if (chunkCard) {
+      const chunkId = chunkCard.dataset.chunkId;
+      showContext(chunkId);
+      return;
+    }
+  });
+
+  async function showContext(chunkId) {
+    const targetId = parseInt(chunkId);
+    const res = await fetch(`/api/context/${targetId}?window=3`);
+    if (!res.ok) return;
+    const data = await res.json();
+
+    $modal.innerHTML = `<div class="modal-overlay">
+      <div class="modal">
+        <h2>Chunk Context</h2>
+        <div class="meta">Chunk #${targetId} with surrounding context</div>
+        ${data.chunks.map(c => `
+          <div class="context-chunk${c.id === targetId ? ' target' : ''}">
+            <div class="chunk-header">#${c.id} &middot; ${esc(c.section)} &middot; pos ${c.position}</div>
+            <div class="chunk-content">${esc(c.content)}</div>
+          </div>
+        `).join('')}
+        <div class="actions">
+          <button class="btn btn-ghost" id="closeModal">Close</button>
+        </div>
+      </div>
+    </div>`;
+    document.getElementById('closeModal').addEventListener('click', () => { $modal.innerHTML = ''; });
+    $modal.querySelector('.modal-overlay').addEventListener('click', e => {
+      if (e.target === e.currentTarget) $modal.innerHTML = '';
+    });
+  }
+
+  function esc(s) {
+    if (!s) return '';
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  renderFilters();
+  load();
+})();
+</script>
+</body>
+</html>

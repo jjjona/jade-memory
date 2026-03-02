@@ -29,6 +29,18 @@
         "@types/bun": "^1.3.9",
       },
     },
+    "packages/media": {
+      "name": "@jade-memory/media",
+      "version": "0.1.0",
+      "dependencies": {
+        "@jade-memory/shared": "workspace:*",
+        "@modelcontextprotocol/sdk": "^1.26.0",
+        "zod": "^4.3.6",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.3.9",
+      },
+    },
     "packages/shared": {
       "name": "@jade-memory/shared",
       "version": "0.1.0",
@@ -46,6 +58,8 @@
     "@jade-memory/journal": ["@jade-memory/journal@workspace:packages/journal"],
 
     "@jade-memory/knowledge": ["@jade-memory/knowledge@workspace:packages/knowledge"],
+
+    "@jade-memory/media": ["@jade-memory/media@workspace:packages/media"],
 
     "@jade-memory/shared": ["@jade-memory/shared@workspace:packages/shared"],
 
