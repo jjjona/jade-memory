@@ -135,11 +135,14 @@ export function createRoutes(storage: MediaStorage, db: Database, hmacSecret: st
         return Response.json({ error: `Max ${MAX_CHUNKS} chunks per request` }, { status: 400 });
       }
 
-      // Embed all chunks in one batch call
+      // Embed chunks in batches of 50
       const texts = chunks.map((c: any) => c.content || "");
       let embeddings: Float32Array[] = [];
-      if (texts.length > 0) {
-        embeddings = await getEmbeddings(texts);
+      const BATCH_SIZE = 50;
+      for (let i = 0; i < texts.length; i += BATCH_SIZE) {
+        const batch = texts.slice(i, i + BATCH_SIZE);
+        const batchEmbeddings = await getEmbeddings(batch);
+        embeddings.push(...batchEmbeddings);
       }
 
       const ingestChunks = chunks.map((c: any, i: number) => ({

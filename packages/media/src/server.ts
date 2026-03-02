@@ -73,6 +73,7 @@ export function startServer(storage: MediaStorage, port: number): ReturnType<typ
 
   return Bun.serve({
     port,
+    idleTimeout: 255,
     async fetch(req: Request): Promise<Response> {
       const url = new URL(req.url);
 
