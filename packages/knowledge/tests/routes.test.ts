@@ -315,4 +315,12 @@ describe("Knowledge Routes", () => {
     });
     expect(res.status).toBe(401);
   });
+
+  test("GET /favicon.svg serves SVG icon", async () => {
+    const res = await originalFetch(`http://localhost:${TEST_PORT}/favicon.svg`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toContain("image/svg+xml");
+    const body = await res.text();
+    expect(body).toContain("<svg");
+  });
 });

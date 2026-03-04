@@ -34,6 +34,12 @@ export function createRoutes(storage: MediaStorage, db: Database, hmacSecret: st
     const path = url.pathname;
     const method = req.method;
 
+    // Favicon
+    if (path === "/favicon.svg" && method === "GET") {
+      const file = Bun.file(new URL("./public/favicon.svg", import.meta.url).pathname);
+      return new Response(file, { headers: { "Content-Type": "image/svg+xml" } });
+    }
+
     // Static UI
     if (path === "/" && method === "GET") {
       const user = await checkSession(req, hmacSecret);
