@@ -150,7 +150,7 @@
         ? `<div class="card-tags">${e.tags.map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</div>`
         : '';
       const dist = e.distance !== undefined ? `<span>d=${e.distance.toFixed(3)}</span>` : '';
-      const date = new Date(e.created).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' });
+      const date = new Date(e.created).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
       return `<div class="card" data-id="${e.id}">
         <div class="card-header">
           <span class="badge badge-${e.type}">${e.type}</span>
