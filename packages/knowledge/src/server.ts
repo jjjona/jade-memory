@@ -74,6 +74,7 @@ export function startServer(storage: KnowledgeStorage, port: number): ReturnType
 
   return Bun.serve({
     port,
+    idleTimeout: 255,
     async fetch(req: Request): Promise<Response> {
       const url = new URL(req.url);
 

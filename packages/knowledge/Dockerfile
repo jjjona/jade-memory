@@ -7,6 +7,7 @@ COPY packages/shared/package.json packages/shared/
 COPY packages/knowledge/package.json packages/knowledge/
 # Journal needed for workspace resolution but not used
 COPY packages/journal/package.json packages/journal/
+COPY packages/media/package.json packages/media/
 
 RUN bun install --production
 
